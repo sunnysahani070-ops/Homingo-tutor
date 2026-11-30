@@ -136,25 +136,6 @@ npm run build
 
 ---
 
-## 🎬 45-Second Demo Script
-
-> **Hook (0:00 - 0:08):**
-> *"AI tutors make things up. Homingo shows its proof."*
->
-> **The Problem (0:08 - 0:15):**
-> *"Most AI tutors hallucinate math formulas, use made-up examples, and keep students busy without proving they learned."*
->
-> **Source-Grounded Intake with Olostep (0:15 - 0:25):**
-> *"Watch this: I paste an official CBSE NCERT chapter URL. Behind the scenes, Olostep scrapes and maps the curriculum in real time. Notice our Olostep Live Panel tracking every endpoint call and latency in milliseconds."*
->
-> **Socratic Hinglish & Retest Proof (0:25 - 0:38):**
-> *"Our tutor explains the discriminant in natural Hinglish, backed by our 'Verified against live sources' badge. When I answer a retest question incorrectly, Homingo doesn't just guess why—it pulls up the exact supporting passage directly from Chapter 4 with a one-click source link."*
->
-> **The Proof (0:38 - 0:45):**
-> *"No hallucinations. Full curriculum traceability. That’s Homingo Tutor, powered by Olostep."*
-
----
-
 ## 📣 Social Launch Copy
 
 ### 🐦 X (Twitter) Post
