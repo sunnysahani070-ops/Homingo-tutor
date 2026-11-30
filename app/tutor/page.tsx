@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { MathView } from '@/components/math/math-view';
 import { MicButton, AudioSpeakerButton } from '@/components/voice/mic-button';
 import { PhotoUploader } from '@/components/tutor/photo-uploader';
+import { SourceIntakeCard } from '@/components/olostep/source-intake-card';
+import { VerifiedBadge } from '@/components/olostep/verified-badge';
+import { OlostepLivePanel } from '@/components/olostep/live-panel';
 import { CleanQuestion } from '@/lib/types';
+import { GroundedLesson } from '@/lib/olostep/types';
 import Link from 'next/link';
 import {
   Send,
@@ -18,6 +22,7 @@ import {
   AlertCircle,
   RotateCcw,
   Loader2,
+  Globe,
 } from 'lucide-react';
 
 interface ChatMessage {
@@ -33,11 +38,14 @@ function TutorContent() {
   const isRetry = searchParams.get('retry') === 'true';
 
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessionChapter, setSessionChapter] = useState<string>('Quadratic Equations');
   const [language, setLanguage] = useState<'en' | 'hi' | 'hinglish'>('hinglish');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [currentHintLevel, setCurrentHintLevel] = useState(0);
+  const [groundedLesson, setGroundedLesson] = useState<GroundedLesson | null>(null);
+  const [showSourceIntake, setShowSourceIntake] = useState(false);
 
   // Practice problem state
   const [practiceQuestion, setPracticeQuestion] = useState<CleanQuestion | null>(null);
@@ -51,6 +59,17 @@ function TutorContent() {
     const sId = localStorage.getItem('homingo_session_id');
     const lang = (localStorage.getItem('homingo_language') as any) || 'hinglish';
     const weakConcept = localStorage.getItem('homingo_weak_concept');
+    const chapter = localStorage.getItem('homingo_chapter') || 'Quadratic Equations';
+    setSessionChapter(chapter);
+
+    // Check for existing grounded source
+    try {
+      const storedGrounded = localStorage.getItem('homingo_grounded_source');
+      if (storedGrounded) {
+        setGroundedLesson(JSON.parse(storedGrounded));
+      }
+    } catch {}
+
     let misconceptionsList: any[] = [];
     try {
       const stored = localStorage.getItem('homingo_misconceptions');
@@ -142,6 +161,11 @@ function TutorContent() {
     setIsStreaming(true);
 
     try {
+      const sourceContext = groundedLesson?.chunks
+        ? groundedLesson.chunks.map((c) => c.content).join('\n\n')
+        : undefined;
+      const sourceUrls = groundedLesson?.sourceUrl ? [groundedLesson.sourceUrl] : undefined;
+
       const res = await fetch('/api/tutor/message', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -150,6 +174,8 @@ function TutorContent() {
           message: content,
           hintRequested: isHintRequest,
           language,
+          sourceContext,
+          sourceUrls,
         }),
       });
 
@@ -290,6 +316,21 @@ function TutorContent() {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Grounding Source Intake Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowSourceIntake(!showSourceIntake)}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all active:scale-95 ${
+              groundedLesson
+                ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                : 'bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
+            }`}
+          >
+            <Globe className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span className="hidden sm:inline">{groundedLesson ? 'Grounded Source' : 'Ground with Olostep'}</span>
+            <span className="sm:hidden">Ground</span>
+          </button>
+
           {/* Photo solve button */}
           <PhotoUploader
             guestId={sessionId || 'guest'}
@@ -322,6 +363,25 @@ function TutorContent() {
           </button>
         </div>
       </div>
+
+      {/* Source-Proof Web Grounding Card (Collapsible) */}
+      {showSourceIntake && (
+        <SourceIntakeCard
+          currentChapter={sessionChapter}
+          onLessonGrounded={(lesson) => {
+            setGroundedLesson(lesson);
+            setShowSourceIntake(false);
+            sendMessage(
+              `Maine ye lesson live web source se ground kiya hai: "${lesson.title}". Kripya is source material ke chunks ke aadhar par mujhe step-by-step padhana shuru karein!`
+            );
+          }}
+        />
+      )}
+
+      {/* Verified against live sources badge */}
+      {groundedLesson && (
+        <VerifiedBadge sources={[groundedLesson.sourceUrl]} />
+      )}
 
       {/* Chat Messages Feed */}
       <div className="flex-1 overflow-y-auto space-y-4 p-4 rounded-3xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 min-h-[360px] max-h-[500px]">
@@ -460,6 +520,9 @@ function TutorContent() {
           <Send className="w-5 h-5" />
         </button>
       </form>
+
+      {/* Floating Olostep Live Activity Feed */}
+      <OlostepLivePanel />
     </div>
   );
 }

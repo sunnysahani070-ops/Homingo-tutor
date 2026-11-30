@@ -17,6 +17,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { CBSE_CHAPTERS } from '@/lib/types';
+import { SourceIntakeCard } from '@/components/olostep/source-intake-card';
+import { OlostepLivePanel } from '@/components/olostep/live-panel';
 
 function LandingContent() {
   const router = useRouter();
@@ -118,6 +120,15 @@ function LandingContent() {
         </div>
       </section>
 
+      {/* Olostep Source-Proof Intake */}
+      <section className="max-w-2xl mx-auto">
+        <SourceIntakeCard
+          onLessonGrounded={(lesson) => {
+            router.push('/tutor');
+          }}
+        />
+      </section>
+
       {/* The 4-Stage Core Loop */}
       <section className="space-y-6">
         <div className="text-center space-y-1">
@@ -200,6 +211,9 @@ function LandingContent() {
           ))}
         </div>
       </section>
+
+      {/* Floating Olostep Live Activity Feed */}
+      <OlostepLivePanel />
     </div>
   );
 }

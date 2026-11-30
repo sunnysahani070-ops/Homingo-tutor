@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const { sessionId, message, hintRequested, language = 'en' } = parsed.data;
+    const { sessionId, message, hintRequested, language = 'en', sourceContext, sourceUrls } = parsed.data;
     const supabase = getServiceSupabase();
 
     // 1. Fetch session & diagnostic baseline context
@@ -67,7 +67,18 @@ export async function POST(req: NextRequest) {
       currentHintLevel = Math.min(4, currentHintLevel + 1);
     }
 
-    // 3. Prepare Gemini Chat Prompt
+    // 3. Prepare Grounded Socratic Chat Prompt
+    const groundingSection = sourceContext ? `
+GROUNDED LIVE WEB CURRICULUM SOURCES (OLOSTEP PROVENANCE):
+${sourceContext.slice(0, 4000)}
+${sourceUrls && sourceUrls.length ? `Verified Source URLs: ${sourceUrls.join(', ')}` : ''}
+
+STRICT GROUNDING RULES:
+1. Ground your pedagogical explanations, definitions, and formulas strictly in the above verified live web source chunks.
+2. If the learner asks about concepts or questions not supported by these sources, acknowledge honestly in warm Hinglish: "Ye point hamare current verified curriculum source me cover nahi hai, lekin...", and do not hallucinate unsupported claims.
+3. Provide brief inline source citations where appropriate (e.g. "[Source: NCERT]").
+` : '';
+
     const systemPrompt = `
 ${SOCRATIC_TUTOR_SYSTEM_PROMPT}
 
@@ -78,6 +89,7 @@ CURRENT SESSION CONTEXT:
 - Active Concept Scores: ${JSON.stringify(snapshot?.concept_scores || {})}
 - Detected Learner Misconceptions to address:
 ${misconceptionDetails || 'Focus on foundational clarity.'}
+${groundingSection}
 
 CURRENT PEDAGOGICAL STATE:
 - Hint Requested by Learner: ${hintRequested ? 'YES' : 'NO'}

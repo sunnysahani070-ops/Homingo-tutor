@@ -144,6 +144,8 @@ export const TutorMessageSchema = z.object({
   message: z.string().min(1),
   hintRequested: z.boolean().default(false),
   language: z.enum(['en', 'hi', 'hinglish']).optional(),
+  sourceContext: z.string().optional(),
+  sourceUrls: z.array(z.string()).optional(),
 });
 
 // Practice Check Schema

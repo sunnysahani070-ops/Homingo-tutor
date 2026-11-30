@@ -4,8 +4,18 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { CleanQuestion } from '@/lib/types';
 import { MathView } from '@/components/math/math-view';
+import { OlostepLivePanel } from '@/components/olostep/live-panel';
 import confetti from 'canvas-confetti';
-import { Loader2, ArrowRight, Award, AlertCircle } from 'lucide-react';
+import { Loader2, ArrowRight, Award, AlertCircle, BookOpen, ExternalLink, ShieldAlert } from 'lucide-react';
+
+interface SourceProofFeedback {
+  supportingPassage: string;
+  sourceUrl: string;
+  sourceTitle?: string;
+  isFinished: boolean;
+  nextQuestion: any;
+  finishData?: any;
+}
 
 export default function RetestPage() {
   const router = useRouter();
@@ -16,6 +26,7 @@ export default function RetestPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [startTime, setStartTime] = useState(Date.now());
+  const [sourceProofFeedback, setSourceProofFeedback] = useState<SourceProofFeedback | null>(null);
 
   useEffect(() => {
     async function initRetest() {
@@ -76,6 +87,29 @@ export default function RetestPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to submit retest answer');
 
+      // If wrong answer, pause to show the supporting passage and "Read the source" link
+      if (!data.wasCorrect && data.supportingPassage && data.sourceUrl) {
+        let finishData: any = null;
+        if (data.isFinished || !data.nextQuestion) {
+          const finishRes = await fetch('/api/retest/finish', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId }),
+          });
+          finishData = await finishRes.json();
+        }
+
+        setSourceProofFeedback({
+          supportingPassage: data.supportingPassage,
+          sourceUrl: data.sourceUrl,
+          sourceTitle: data.sourceTitle,
+          isFinished: Boolean(data.isFinished || !data.nextQuestion),
+          nextQuestion: data.nextQuestion,
+          finishData,
+        });
+        return;
+      }
+
       if (data.isFinished || !data.nextQuestion) {
         // Retest finished: compute learning gain and generate proof report
         const finishRes = await fetch('/api/retest/finish', {
@@ -108,6 +142,28 @@ export default function RetestPage() {
       setError(err.message || 'Retest submission error');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleContinueAfterFeedback = () => {
+    if (!sourceProofFeedback) return;
+    if (sourceProofFeedback.isFinished && sourceProofFeedback.finishData) {
+      const finishData = sourceProofFeedback.finishData;
+      if (finishData.learningGain > 0) {
+        try {
+          confetti({
+            particleCount: 100,
+            spread: 70,
+            origin: { y: 0.6 },
+          });
+        } catch {}
+      }
+      router.push(`/report/${finishData.reportId}?token=${finishData.shareToken}`);
+    } else {
+      setCurrentQuestion(sourceProofFeedback.nextQuestion);
+      setSelectedOption(null);
+      setSourceProofFeedback(null);
+      setStartTime(Date.now());
     }
   };
 
@@ -196,24 +252,65 @@ export default function RetestPage() {
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={handleConfirmAnswer}
-        disabled={!selectedOption || isSubmitting}
-        className="w-full py-4 rounded-2xl font-extrabold text-base bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white shadow-xl shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
-      >
-        {isSubmitting ? (
-          <>
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span>Calculating Proof of Learning...</span>
-          </>
-        ) : (
-          <>
-            <span>Submit Retest Answer</span>
-            <ArrowRight className="w-5 h-5" />
-          </>
-        )}
-      </button>
+      {sourceProofFeedback ? (
+        <div className="p-6 rounded-3xl bg-amber-50/90 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700/80 shadow-lg space-y-4 animate-in fade-in">
+          <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-bold text-sm">
+            <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+            <span>Misconception Detected in Retest</span>
+          </div>
+
+          <div className="space-y-1.5 text-xs text-amber-900 dark:text-amber-100">
+            <p className="font-semibold text-slate-700 dark:text-slate-300">Supporting Curriculum Passage:</p>
+            <blockquote className="pl-3 border-l-2 border-amber-500 italic bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-r-xl">
+              <MathView content={sourceProofFeedback.supportingPassage} />
+            </blockquote>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+            <a
+              href={sourceProofFeedback.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-400 hover:underline"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Read the verified source</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+
+            <button
+              type="button"
+              onClick={handleContinueAfterFeedback}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-xs flex items-center justify-center gap-2 hover:opacity-90 active:scale-95 transition-all shadow-md"
+            >
+              <span>{sourceProofFeedback.isFinished ? 'View Final Proof Report' : 'Next Question'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={handleConfirmAnswer}
+          disabled={!selectedOption || isSubmitting}
+          className="w-full py-4 rounded-2xl font-extrabold text-base bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white shadow-xl shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span>Calculating Proof of Learning...</span>
+            </>
+          ) : (
+            <>
+              <span>Submit Retest Answer</span>
+              <ArrowRight className="w-5 h-5" />
+            </>
+          )}
+        </button>
+      )}
+
+      {/* Floating Olostep Live Activity Feed */}
+      <OlostepLivePanel />
     </div>
   );
 }

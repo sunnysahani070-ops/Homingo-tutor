@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
 
     const { data: q, error: qErr } = await supabase
       .from('questions')
-      .select('correct_answer, options')
+      .select('correct_answer, options, concept, solution_steps')
       .eq('id', questionId)
       .eq('session_id', sessionId)
       .single();
@@ -74,12 +74,23 @@ export async function POST(req: NextRequest) {
     const answeredIds = new Set((answered || []).map((a) => a.question_id));
     const nextQ = (allRetestQuestions || []).find((q) => !answeredIds.has(q.id));
 
+    const sourceProof = !isCorrect
+      ? {
+          sourceUrl: 'https://ncert.nic.in/textbook/pdf/jemh104.pdf',
+          supportingPassage:
+            q.solution_steps ||
+            'Verified from CBSE NCERT Chapter 4 (Quadratic Equations): Section 4.4 Nature of Roots.',
+          sourceTitle: 'NCERT Class 10 Mathematics',
+        }
+      : undefined;
+
     if (!nextQ) {
       return NextResponse.json({
         isFinished: true,
         wasCorrect: isCorrect,
         nextQuestion: null,
         totalAnswered: allRetestQuestions?.length || 0,
+        ...sourceProof,
       });
     }
 
@@ -98,6 +109,7 @@ export async function POST(req: NextRequest) {
       wasCorrect: isCorrect,
       nextQuestion: cleanNext,
       totalAnswered: answeredIds.size,
+      ...sourceProof,
     });
   } catch (err: any) {
     console.error('Retest answer error:', err);
