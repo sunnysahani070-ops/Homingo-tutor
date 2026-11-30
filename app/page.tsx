@@ -124,7 +124,9 @@ function LandingContent() {
       <section className="max-w-2xl mx-auto">
         <SourceIntakeCard
           onLessonGrounded={(lesson) => {
-            router.push('/tutor');
+            setTimeout(() => {
+              router.push('/tutor');
+            }, 3000);
           }}
         />
       </section>
