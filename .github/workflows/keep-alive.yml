@@ -1,0 +1,36 @@
+name: Supabase Keep-Alive Cron
+
+on:
+  schedule:
+    # Runs at 04:00 UTC every 2 days so Supabase never pauses (free tier pauses after 7 days)
+    - cron: '0 4 */2 * *'
+  workflow_dispatch: # Allows manual one-click trigger from GitHub Actions UI
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Database
+        run: |
+          echo "Pinging Supabase to keep project active..."
+          HTTP_STATUS=$(curl -s -o response.json -w "%{http_code}" \
+            -H "apikey: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_6iY-h0U1dkj7jnMShvHqEg_BUakI-12' }}" \
+            -H "Authorization: Bearer ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_6iY-h0U1dkj7jnMShvHqEg_BUakI-12' }}" \
+            "https://dmkhmqgdfkmbrkelekvo.supabase.co/rest/v1/misconception_taxonomy?select=id&limit=1")
+          
+          echo "HTTP Status: $HTTP_STATUS"
+          cat response.json
+          
+          if [ "$HTTP_STATUS" -eq 200 ]; then
+            echo "Successfully pinged Supabase! Database is active."
+          else
+            echo "Warning: Supabase returned HTTP $HTTP_STATUS"
+            exit 1
+          fi
+
+      - name: Optional Ping to Deployed App
+        continue-on-error: true
+        run: |
+          APP_URL="${{ secrets.NEXT_PUBLIC_APP_URL || 'https://homingo-tutor.vercel.app' }}"
+          echo "Pinging App keep-alive: $APP_URL/api/cron/keep-alive"
+          curl -s "$APP_URL/api/cron/keep-alive" || true
