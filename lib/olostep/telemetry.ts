@@ -1,7 +1,12 @@
 import { OlostepTelemetryEvent } from './types';
 
-// In-memory sliding log of the last 50 Olostep calls for the live UI panel
-const telemetryLog: OlostepTelemetryEvent[] = [];
+// Persist telemetry log across Next.js route compilation chunks using globalThis
+const globalForTelemetry = globalThis as unknown as {
+  __olostepTelemetryLog?: OlostepTelemetryEvent[];
+};
+
+const telemetryLog: OlostepTelemetryEvent[] =
+  globalForTelemetry.__olostepTelemetryLog ?? (globalForTelemetry.__olostepTelemetryLog = []);
 
 export function recordOlostepEvent(event: Omit<OlostepTelemetryEvent, 'id' | 'timestamp'>): OlostepTelemetryEvent {
   const fullEvent: OlostepTelemetryEvent = {

@@ -23,6 +23,37 @@ export const ProfileSchema = z.object({
 });
 export type ProfileInput = z.infer<typeof ProfileSchema>;
 
+function extractOptionText(val: any): string {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+    const str = String(val).trim();
+    return str === '[object Object]' ? '' : str;
+  }
+  if (typeof val === 'object') {
+    const candidate =
+      val.text ??
+      val.option ??
+      val.value ??
+      val.content ??
+      val.answer ??
+      val.latex ??
+      val.expression ??
+      val.choice ??
+      val.statement ??
+      val.label;
+    if (candidate !== undefined && candidate !== null) {
+      return extractOptionText(candidate);
+    }
+    // Fallback: pick first non-metadata primitive field if LLM used an unexpected key
+    for (const [k, v] of Object.entries(val)) {
+      if (['id', 'key', 'misconception_id', 'misconceptionId', 'is_correct', 'isCorrect'].includes(k)) continue;
+      const extracted = extractOptionText(v);
+      if (extracted) return extracted;
+    }
+  }
+  return '';
+}
+
 // Question Option Schema
 export const QuestionOptionSchema = z.preprocess((val: any) => {
   if (typeof val === 'string') {
@@ -35,14 +66,17 @@ export const QuestionOptionSchema = z.preprocess((val: any) => {
   if (typeof val !== 'object' || !val) return val;
   const idRaw = (val.id || val.key || val.label || 'A').toString().trim().toUpperCase().charAt(0);
   const id = ['A', 'B', 'C', 'D'].includes(idRaw) ? idRaw : 'A';
+  const extractedText = extractOptionText(val);
   return {
     id,
-    text: String(val.text || val.option || val.value || ''),
+    text: extractedText,
     misconception_id: val.misconception_id || val.misconceptionId || null,
   };
 }, z.object({
   id: z.enum(['A', 'B', 'C', 'D']),
-  text: z.string().min(1),
+  text: z.string().min(1).refine((t) => !t.includes('[object Object]'), {
+    message: 'Option text must be a valid string, not an unserialized object',
+  }),
   misconception_id: z.string().nullable().optional(),
 }));
 
@@ -51,11 +85,22 @@ export const GeneratedQuestionSchema = z.preprocess((val: any) => {
   if (typeof val !== 'object' || !val) return val;
 
   const concept = String(val.concept || val.topic || 'Class 10 Math');
-  const question_text = String(val.question_text || val.questionText || val.question || val.problem || '');
+  const question_text = extractOptionText(
+    val.question_text ?? val.questionText ?? val.question ?? val.problem ?? ''
+  );
   let rawOptions = val.options || [];
 
   if (!Array.isArray(rawOptions) && typeof rawOptions === 'object') {
-    rawOptions = Object.entries(rawOptions).map(([k, v]) => ({ id: k, text: String(v) }));
+    rawOptions = Object.entries(rawOptions).map(([k, v]) => {
+      if (v && typeof v === 'object') {
+        return {
+          id: k,
+          ...(v as Record<string, any>),
+          text: extractOptionText(v),
+        };
+      }
+      return { id: k, text: extractOptionText(v) };
+    });
   }
 
   const letters: ('A' | 'B' | 'C' | 'D')[] = ['A', 'B', 'C', 'D'];
@@ -67,6 +112,13 @@ export const GeneratedQuestionSchema = z.preprocess((val: any) => {
             return { id: match[1].toUpperCase(), text: match[2].trim() || opt };
           }
           return { id: letters[idx] || 'A', text: opt };
+        }
+        if (opt && typeof opt === 'object') {
+          return {
+            ...opt,
+            id: opt.id || opt.key || letters[idx] || 'A',
+            text: extractOptionText(opt),
+          };
         }
         return opt;
       })

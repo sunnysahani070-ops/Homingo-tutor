@@ -13,8 +13,13 @@ export function MathView({ content, className = '', inline = false }: MathViewPr
   const renderedElements = useMemo(() => {
     if (!content) return null;
 
+    // Normalize \[...\] and \(...\) LaTeX delimiters to $$...$$ and $...$ so KaTeX renders all LLM outputs
+    const normalized = String(content)
+      .replace(/\\\[([\s\S]*?)\\\]/g, (_, inner) => `$$${inner}$$`)
+      .replace(/\\\(([\s\S]*?)\\\)/g, (_, inner) => `$${inner}$`);
+
     // Split content by $$ (block) and $ (inline)
-    const parts = content.split(/(\$\$[\s\S]*?\$\$|\$[^\$\n]+?\$)/g);
+    const parts = normalized.split(/(\$\$[\s\S]*?\$\$|\$[^\$\n]+?\$)/g);
 
     return parts.map((part, index) => {
       if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
@@ -53,10 +58,19 @@ export function MathView({ content, className = '', inline = false }: MathViewPr
         }
       }
 
-      // Normal text with line breaks preserved
+      // Render **bold** inline segments cleanly alongside plain text
+      const boldSegments = part.split(/(\*\*[^*\n]+?\*\*)/g);
       return (
         <span key={index} className="whitespace-pre-wrap">
-          {part}
+          {boldSegments.map((seg, bIdx) =>
+            seg.startsWith('**') && seg.endsWith('**') && seg.length > 4 ? (
+              <strong key={bIdx} className="font-bold">
+                {seg.slice(2, -2)}
+              </strong>
+            ) : (
+              <React.Fragment key={bIdx}>{seg}</React.Fragment>
+            )
+          )}
         </span>
       );
     });

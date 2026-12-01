@@ -6,8 +6,12 @@ interface CacheEntry<T> {
   ttlMs: number;
 }
 
-// In-memory request cache for Olostep calls
-const globalCache = new Map<string, CacheEntry<any>>();
+// Persist request cache across Next.js route compilation chunks using globalThis
+const globalForCache = globalThis as unknown as {
+  __olostepCache?: Map<string, CacheEntry<any>>;
+};
+
+const globalCache = globalForCache.__olostepCache ?? (globalForCache.__olostepCache = new Map<string, CacheEntry<any>>());
 
 export function getCacheKey(endpoint: string, params: any): string {
   const serialized = JSON.stringify({ endpoint, params });

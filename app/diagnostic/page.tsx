@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { CleanQuestion } from '@/lib/types';
 import { MathView } from '@/components/math/math-view';
@@ -19,8 +19,12 @@ export default function DiagnosticPage() {
   // Completion State
   const [isFinished, setIsFinished] = useState(false);
   const [finishData, setFinishData] = useState<any>(null);
+  const hasInitialized = useRef(false);
 
   useEffect(() => {
+    if (hasInitialized.current) return;
+    hasInitialized.current = true;
+
     async function initDiagnostic() {
       try {
         let guestId = localStorage.getItem('homingo_guest_id') || `guest_${Date.now()}`;

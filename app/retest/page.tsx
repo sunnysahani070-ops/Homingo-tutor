@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { CleanQuestion } from '@/lib/types';
 import { MathView } from '@/components/math/math-view';
@@ -27,8 +27,12 @@ export default function RetestPage() {
   const [error, setError] = useState<string | null>(null);
   const [startTime, setStartTime] = useState(Date.now());
   const [sourceProofFeedback, setSourceProofFeedback] = useState<SourceProofFeedback | null>(null);
+  const hasInitialized = useRef(false);
 
   useEffect(() => {
+    if (hasInitialized.current) return;
+    hasInitialized.current = true;
+
     async function initRetest() {
       try {
         const sId = localStorage.getItem('homingo_session_id');
